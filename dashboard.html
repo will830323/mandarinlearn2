@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard | MandarinLearn</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@400;700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+</head>
+<body>
+<nav class="navbar">
+  <a href="/" class="navbar-brand">
+    <div class="navbar-logo">学</div>
+    <span class="navbar-title">Mandarin<span>Learn</span></span>
+  </a>
+  <div class="navbar-nav" id="main-nav">
+    <a href="/" class="nav-link">Home</a>
+    <a href="/courses.html" class="nav-link">Courses</a>
+    <a href="/games/" class="nav-link">Games</a>
+    <a href="/pricing.html" class="nav-link">Pricing</a>
+  </div>
+  <div class="navbar-actions" id="nav-actions"></div>
+  <div class="hamburger"><span></span><span></span><span></span></div>
+</nav>
+
+<div class="dashboard-page">
+  <div class="dashboard-header">
+    <div class="container">
+      <div id="dash-header-content">
+        <div class="spinner" style="border-top-color:#fff"></div>
+      </div>
+    </div>
+  </div>
+  <div class="dashboard-body">
+    <div class="container">
+      <div class="stats-grid" id="stats-grid"></div>
+
+      <div id="lock-banner-wrap"></div>
+
+      <div style="display:grid;grid-template-columns:1fr 340px;gap:40px;align-items:start">
+        <div>
+          <div class="section-title"><i class="fa-solid fa-history" style="color:var(--red)"></i> Recent Activity</div>
+          <div id="recent-progress"><p style="color:var(--text-mid)">No activity yet. Start a lesson!</p></div>
+        </div>
+        <div>
+          <div class="section-title"><i class="fa-solid fa-gamepad" style="color:var(--red)"></i> Quick Play</div>
+          <div style="display:flex;flex-direction:column;gap:12px">
+            <a href="/games/flashcards.html" class="btn btn-outline btn-block"><i class="fa-solid fa-cards-blank"></i> Flashcard Review</a>
+            <a href="/games/word-match.html" class="btn btn-outline btn-block"><i class="fa-solid fa-link"></i> Word Match</a>
+            <a href="/games/sentence-builder.html" class="btn btn-outline btn-block"><i class="fa-solid fa-puzzle-piece"></i> Sentence Builder</a>
+            <a href="/games/tone-practice.html" class="btn btn-outline btn-block"><i class="fa-solid fa-music"></i> Tone Practice</a>
+          </div>
+          <div class="section-title mt-3"><i class="fa-solid fa-book" style="color:var(--red)"></i> Continue Learning</div>
+          <a href="/courses.html" class="btn btn-primary btn-block"><i class="fa-solid fa-arrow-right"></i> Browse Courses</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script>
+if (!isLoggedIn()) location.href = '/login.html';
+
+async function loadDashboard() {
+  try {
+    const data = await api.progress.dashboard();
+    const { user, stats, recentProgress } = data;
+
+    // Update stored user
+    const stored = getUser();
+    if (stored) setAuth(getToken(), { ...stored, subscription_status: user.subscription_status, subscription_plan: user.subscription_plan });
+
+    const subActive = user.subscription_status === 'active' || user.role === 'admin';
+
+    document.getElementById('dash-header-content').innerHTML = `
+      <h1>Welcome back, ${user.name.split(' ')[0]}! 👋</h1>
+      <p>Keep up the great work on your Mandarin journey.</p>
+      <div class="subscription-status ${subActive ? 'sub-active' : 'sub-inactive'}">
+        <i class="fa-solid ${subActive ? 'fa-circle-check' : 'fa-lock'}"></i>
+        ${subActive
+          ? `Subscription Active ${user.subscription_plan ? `· ${user.subscription_plan.charAt(0).toUpperCase()+user.subscription_plan.slice(1)} plan` : ''} ${user.subscription_end_date ? `· Renews ${new Date(user.subscription_end_date).toLocaleDateString()}` : ''}`
+          : 'Free Account — <a href="/pricing.html" style="color:inherit;text-decoration:underline">Upgrade to unlock all content</a>'}
+      </div>`;
+
+    const pct = stats.totalLessons ? Math.round((stats.completedLessons / stats.totalLessons) * 100) : 0;
+    document.getElementById('stats-grid').innerHTML = `
+      <div class="stat-card"><div class="stat-card-icon"><i class="fa-solid fa-check-circle"></i></div><div class="stat-card-num">${stats.completedLessons}</div><div class="stat-card-label">Lessons Completed</div></div>
+      <div class="stat-card"><div class="stat-card-icon"><i class="fa-solid fa-book"></i></div><div class="stat-card-num">${stats.totalLessons}</div><div class="stat-card-label">Total Lessons</div></div>
+      <div class="stat-card"><div class="stat-card-icon"><i class="fa-solid fa-chart-line"></i></div><div class="stat-card-num">${pct}%</div><div class="stat-card-label">Overall Progress</div></div>
+      <div class="stat-card"><div class="stat-card-icon"><i class="fa-solid fa-calendar-alt"></i></div><div class="stat-card-num">${new Date(user.created_at).toLocaleDateString('en',{month:'short',day:'numeric'})}</div><div class="stat-card-label">Member Since</div></div>`;
+
+    if (!subActive) {
+      document.getElementById('lock-banner-wrap').innerHTML = `
+        <div class="lock-banner">
+          <div style="font-size:2rem;margin-bottom:8px">🔓</div>
+          <h3>Unlock Full Access</h3>
+          <p>Subscribe to access all lessons, games, and new content added every week.</p>
+          <a href="/pricing.html" class="btn btn-gold">View Plans — from $9.99/month</a>
+        </div>`;
+    }
+
+    const prog = document.getElementById('recent-progress');
+    if (recentProgress.length) {
+      prog.innerHTML = `<div class="progress-list">${recentProgress.map(p => `
+        <div class="progress-item">
+          <div class="progress-icon"><i class="fa-solid fa-${p.completed ? 'check' : 'book'}"></i></div>
+          <div class="progress-info">
+            <div class="progress-title">${p.lesson_title}</div>
+            <div class="progress-course">${p.course_title} · ${p.completed_at ? new Date(p.completed_at).toLocaleDateString() : 'In progress'}</div>
+          </div>
+          ${p.completed ? '<i class="fa-solid fa-circle-check progress-check"></i>' : ''}
+        </div>`).join('')}</div>`;
+    } else {
+      prog.innerHTML = `<div style="text-align:center;padding:32px;background:#fff;border-radius:var(--radius);box-shadow:var(--card-shadow)">
+        <div style="font-size:2.5rem;margin-bottom:12px">📚</div>
+        <h4>No lessons yet</h4>
+        <p style="color:var(--text-mid);font-size:.88rem;margin-bottom:16px">Start your first lesson to track progress here.</p>
+        <a href="/courses.html" class="btn btn-primary btn-sm">Browse Courses</a>
+      </div>`;
+    }
+  } catch { location.href = '/login.html'; }
+}
+loadDashboard();
+</script>
+</body>
+</html>

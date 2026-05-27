@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Courses | MandarinLearn</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@400;700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+</head>
+<body>
+<nav class="navbar">
+  <a href="/" class="navbar-brand">
+    <div class="navbar-logo">学</div>
+    <span class="navbar-title">Mandarin<span>Learn</span></span>
+  </a>
+  <div class="navbar-nav" id="main-nav">
+    <a href="/" class="nav-link">Home</a>
+    <a href="/courses.html" class="nav-link active">Courses</a>
+    <a href="/games/" class="nav-link">Games</a>
+    <a href="/pricing.html" class="nav-link">Pricing</a>
+  </div>
+  <div class="navbar-actions" id="nav-actions"></div>
+  <div class="hamburger"><span></span><span></span><span></span></div>
+</nav>
+
+<div class="page-hero">
+  <div class="container">
+    <h1>All Courses</h1>
+    <p>Structured Mandarin learning from complete beginner to advanced fluency</p>
+  </div>
+</div>
+
+<section class="section">
+  <div class="container">
+    <div class="filter-bar">
+      <button class="filter-btn active" data-level="all">All Levels</button>
+      <button class="filter-btn" data-level="beginner">Beginner</button>
+      <button class="filter-btn" data-level="intermediate">Intermediate</button>
+      <button class="filter-btn" data-level="advanced">Advanced</button>
+      <input type="text" class="search-input" id="search-input" placeholder="🔍 Search courses…">
+    </div>
+    <div class="courses-grid" id="courses-grid">
+      <div style="grid-column:1/-1;text-align:center;padding:60px"><div class="spinner" style="margin:0 auto"></div></div>
+    </div>
+  </div>
+</section>
+
+<footer style="background:var(--dark);color:rgba(255,255,255,.5);text-align:center;padding:24px">
+  <p>© 2025 MandarinLearn · <a href="/" style="color:var(--gold-light)">Home</a></p>
+</footer>
+
+<script src="/js/api.js"></script>
+<script>
+let allCourses = [];
+let currentLevel = 'all';
+
+async function loadCourses() {
+  const grid = document.getElementById('courses-grid');
+  try {
+    allCourses = await api.courses.list();
+    renderCourses();
+  } catch { grid.innerHTML = '<p style="grid-column:1/-1;text-align:center;color:var(--text-mid)">Failed to load courses.</p>'; }
+}
+
+function renderCourses() {
+  const query = document.getElementById('search-input').value.toLowerCase();
+  const filtered = allCourses.filter(c => {
+    const matchLevel = currentLevel === 'all' || c.level === currentLevel;
+    const matchSearch = !query || c.title.toLowerCase().includes(query) || c.description.toLowerCase().includes(query);
+    return matchLevel && matchSearch;
+  });
+  const grid = document.getElementById('courses-grid');
+  if (!filtered.length) { grid.innerHTML = '<p style="grid-column:1/-1;text-align:center;color:var(--text-mid);padding:40px">No courses found.</p>'; return; }
+  grid.innerHTML = filtered.map(c => `
+    <div class="course-card">
+      <div class="course-thumb">
+        ${c.thumbnail ? `<img src="${c.thumbnail}" alt="${c.title}">` : `<div class="course-thumb-placeholder">${c.level === 'beginner' ? '初' : c.level === 'intermediate' ? '中' : '高'}</div>`}
+        <div class="course-level-badge">${levelBadge(c.level)}</div>
+      </div>
+      <div class="course-body">
+        <div class="course-title">${c.title}</div>
+        <div class="course-desc">${c.description}</div>
+        <div class="course-meta">
+          <span><i class="fa-solid fa-book"></i> ${c.lesson_count || 0} lessons</span>
+          <span><i class="fa-solid fa-clock"></i> Self-paced</span>
+        </div>
+        <a href="/course.html?id=${c.id}" class="btn btn-outline btn-sm btn-block">View Course</a>
+      </div>
+    </div>`).join('');
+}
+
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentLevel = btn.dataset.level;
+    renderCourses();
+  });
+});
+
+document.getElementById('search-input').addEventListener('input', renderCourses);
+
+const params = new URLSearchParams(location.search);
+if (params.get('level')) {
+  currentLevel = params.get('level');
+  document.querySelectorAll('.filter-btn').forEach(b => { b.classList.toggle('active', b.dataset.level === currentLevel); });
+}
+
+loadCourses();
+</script>
+</body>
+</html>

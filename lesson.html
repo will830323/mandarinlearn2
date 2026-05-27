@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lesson | MandarinLearn</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@400;700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+</head>
+<body>
+<nav class="navbar">
+  <a href="/" class="navbar-brand">
+    <div class="navbar-logo">学</div>
+    <span class="navbar-title">Mandarin<span>Learn</span></span>
+  </a>
+  <div class="navbar-actions" id="nav-actions"></div>
+</nav>
+
+<div class="lesson-layout">
+  <aside class="lesson-sidebar" id="lesson-sidebar">
+    <div class="sidebar-header">
+      <a href="#" id="back-to-course"><i class="fa-solid fa-arrow-left"></i> Back to Course</a>
+      <h4 id="sidebar-course-title">Loading…</h4>
+    </div>
+    <div class="sidebar-list" id="sidebar-list"></div>
+  </aside>
+  <main class="lesson-main">
+    <div class="lesson-content-body" id="lesson-body">
+      <div class="flex-center" style="padding:80px 0"><div class="spinner"></div></div>
+    </div>
+  </main>
+</div>
+
+<!-- Sidebar toggle for mobile -->
+<button id="sidebar-toggle" style="display:none;position:fixed;bottom:24px;left:24px;z-index:200;width:48px;height:48px;border-radius:50%;background:var(--red);color:#fff;border:none;font-size:1.1rem;box-shadow:0 4px 16px rgba(0,0,0,.3)">
+  <i class="fa-solid fa-bars"></i>
+</button>
+
+<script src="/js/api.js"></script>
+<script>
+const lessonId = new URLSearchParams(location.search).get('id');
+if (!lessonId) location.href = '/courses.html';
+
+let courseData = null;
+
+async function loadLesson() {
+  const body = document.getElementById('lesson-body');
+  try {
+    const lesson = await api.courses.lesson(lessonId);
+
+    if (lesson.requiresSubscription) {
+      body.innerHTML = `
+        <div style="text-align:center;padding:80px 20px">
+          <div style="font-size:3rem;margin-bottom:16px">🔒</div>
+          <h2>Subscription Required</h2>
+          <p style="color:var(--text-mid);margin:12px 0 28px">This lesson is part of the premium content. Subscribe to unlock all lessons.</p>
+          <a href="/pricing.html" class="btn btn-primary btn-lg">View Subscription Plans</a>
+        </div>`;
+      return;
+    }
+
+    document.title = `${lesson.title} | MandarinLearn`;
+
+    // Build video section
+    let videoHtml = '';
+    if (lesson.video_file || lesson.video_url) {
+      const src = lesson.video_file || lesson.video_url;
+      const isYoutube = src.includes('youtube.com') || src.includes('youtu.be');
+      videoHtml = `<div class="lesson-video">
+        ${isYoutube
+          ? `<iframe src="${src.replace('watch?v=', 'embed/')}" allowfullscreen></iframe>`
+          : `<video controls src="${src}"></video>`}
+      </div>`;
+    } else {
+      videoHtml = `<div class="lesson-video"><div class="lesson-video-placeholder"><i class="fa-solid fa-video"></i><p>Video coming soon</p></div></div>`;
+    }
+
+    // Build vocab section
+    let vocabHtml = '';
+    if (lesson.vocabulary && lesson.vocabulary.length) {
+      vocabHtml = `<div class="vocab-section">
+        <h3>📚 Vocabulary (${lesson.vocabulary.length} words)</h3>
+        <p style="color:var(--text-mid);font-size:.88rem;margin-bottom:0">Click any card to see an example sentence.</p>
+        <div class="vocab-grid">
+          ${lesson.vocabulary.map(v => `
+            <div class="vocab-card" onclick="this.classList.toggle('expanded')">
+              <div class="vocab-zh">${v.chinese}</div>
+              <div class="vocab-pinyin">${v.pinyin}</div>
+              <div class="vocab-en">${v.english}</div>
+              ${v.example_sentence ? `<div class="vocab-example">
+                <div style="font-family:'Noto Serif SC',serif">${v.example_sentence}</div>
+                <div style="color:var(--text-light);margin-top:2px">${v.example_pinyin || ''}</div>
+                <div style="margin-top:2px">${v.example_translation || ''}</div>
+              </div>` : ''}
+            </div>`).join('')}
+        </div>
+      </div>`;
+    }
+
+    // Mark complete button
+    const completed = lesson.progress?.completed;
+
+    body.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:24px">
+        <div>
+          <div style="color:var(--text-mid);font-size:.82rem;margin-bottom:4px"><i class="fa-solid fa-clock"></i> ${lesson.duration_minutes} min ${lesson.is_free ? '<span class="badge badge-free">FREE</span>' : ''}</div>
+          <h2 style="font-size:1.6rem">${lesson.title}</h2>
+        </div>
+        <button id="mark-complete-btn" class="btn ${completed ? 'btn-dark' : 'btn-primary'}" onclick="markComplete()">
+          <i class="fa-solid ${completed ? 'fa-check-circle' : 'fa-circle-check'}"></i>
+          ${completed ? 'Completed' : 'Mark Complete'}
+        </button>
+      </div>
+      ${videoHtml}
+      <div class="lesson-content-text">${lesson.content || ''}</div>
+      ${vocabHtml}
+      <div class="lesson-nav" id="lesson-nav">
+        <button class="btn btn-outline btn-sm" onclick="history.back()"><i class="fa-solid fa-arrow-left"></i> Back</button>
+        <button class="btn btn-primary btn-sm" onclick="markComplete()"><i class="fa-solid fa-check"></i> Complete & Continue</button>
+      </div>`;
+
+  } catch(e) {
+    if (e.status === 403) {
+      body.innerHTML = `<div style="text-align:center;padding:80px 20px">
+        <div style="font-size:3rem;margin-bottom:16px">🔒</div>
+        <h2>Unlock This Lesson</h2>
+        <p style="color:var(--text-mid);margin:12px 0 28px">Subscribe to access all lessons and content.</p>
+        <a href="/pricing.html" class="btn btn-primary btn-lg">View Plans</a>
+      </div>`;
+    } else {
+      body.innerHTML = '<p style="color:var(--text-mid)">Lesson not found.</p>';
+    }
+  }
+}
+
+async function markComplete() {
+  if (!isLoggedIn()) { location.href = '/login.html'; return; }
+  try {
+    await api.progress.save(lessonId, true, 100);
+    const btn = document.getElementById('mark-complete-btn');
+    if (btn) { btn.className = 'btn btn-dark'; btn.innerHTML = '<i class="fa-solid fa-check-circle"></i> Completed'; }
+    showToast('Lesson marked as complete! 🎉', 'success');
+  } catch { showToast('Could not save progress', 'error'); }
+}
+
+loadLesson();
+
+// Mobile sidebar toggle
+if (window.innerWidth <= 768) {
+  const toggle = document.getElementById('sidebar-toggle');
+  const sidebar = document.getElementById('lesson-sidebar');
+  toggle.style.display = 'flex';
+  toggle.style.alignItems = 'center';
+  toggle.style.justifyContent = 'center';
+  toggle.addEventListener('click', () => sidebar.classList.toggle('open'));
+}
+</script>
+</body>
+</html>
